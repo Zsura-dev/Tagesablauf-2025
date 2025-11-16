@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Interaktives 24-Stunden-Ringdiagramm</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+      background: #050816;
+      color: #e5e7eb;
+    }
+
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 0.5rem;
+    }
+
+    p {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      line-height: 1.4;
+    }
+
+    .hint {
+      font-size: 0.9rem;
+      color: #9ca3af;
+      margin-bottom: 1rem;
+    }
+
+    .layout {
+      display: flex;
+      gap: 1.5rem;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .panel {
+      background: #020617;
+      border-radius: 0.75rem;
+      padding: 1rem 1.2rem;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .panel-left {
+      flex: 1 1 330px;
+      min-width: 0;
+    }
+
+    .panel-right {
+      flex: 1 1 320px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+    }
+
+    .stat-box {
+      padding: 0.55rem 0.7rem;
+      border-radius: 0.6rem;
+      background: #020617;
+      border: 1px solid #1f2933;
+      min-width: 135px;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9ca3af;
+      margin-bottom: 0.15rem;
+    }
+
+    .stat-value {
+      font-weight: 600;
+    }
+
+    .stat-box.error {
+      border-color: #f97373;
+      color: #fecaca;
+    }
+
+    .buttons,
+    .mode-switch {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.8rem;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 0.45rem 0.9rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: #111827;
+      color: #e5e7eb;
+      transition: background 0.15s, transform 0.05s, box-shadow 0.15s;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.7);
+    }
+
+    button:hover {
+      background: #1f2937;
+    }
+
+    button:active {
+      transform: translateY(1px);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.7);
+    }
+
+    button.primary {
+      background: #2563eb;
+    }
+
+    button.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .mode-button.active {
+      background: #16a34a;
+    }
+
+    #activityList {
+      margin-top: 0.5rem;
+    }
+
+    .activity-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+      gap: 0.5rem;
+      align-items: center;
+      padding: 0.35rem 0.3rem;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+    }
+
+    .activity-row:nth-child(odd) {
+      background: rgba(15, 23, 42, 0.5);
+    }
+
+    .color-box {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+    }
+
+    .activity-label {
+      padding-right: 0.3rem;
+    }
+
+    .activity-input {
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+      white-space: nowrap;
+    }
+
+    input[type="number"] {
+      width: 3.1rem;
+      padding: 0.15rem 0.25rem;
+      border-radius: 0.35rem;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 0.85rem;
+    }
+
+    input[type="number"]:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.4);
+    }
+
+    .minutes-cell {
+      font-size: 0.8rem;
+      color: #9ca3af;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      width: 320px;
+      height: 320px;
+      margin-bottom: 0.75rem;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .center-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      font-weight: 700;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .center-text small {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: #9ca3af;
+      margin-top: 0.1rem;
+    }
+
+    .legend {
+      width: 100%;
+      font-size: 0.8rem;
+      color: #d1d5db;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.3rem 0.7rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .legend .color-box {
+      flex-shrink: 0;
+    }
+
+    .task-text {
+      font-size: 0.95rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .task-text strong {
+      display: block;
+      margin-bottom: 0.15rem;
+    }
+
+    @media (max-width: 800px) {
+      .layout {
+        flex-direction: column;
+      }
+      .panel-right {
+        align-items: stretch;
+      }
+      .chart-wrapper {
+        margin-inline: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Interaktives 24-Stunden-Ringdiagramm</h1>
+    <p>
+      Dieses Tool hilft dir zu sehen, womit du deinen Tag verbringst. Gib für
+      jede Aktivität Stunden und Minuten ein. Das Ringdiagramm zeigt dir die
+      Anteile deines Tages (24 Stunden).
+    </p>
+    <p class="hint">
+      Tipp: Du kannst mit der Tab-Taste schnell von einem Feld zum nächsten springen.
+    </p>
+
+    <div class="mode-switch">
+      <button class="mode-button active" id="mode-actual">
+        1. Mein aktueller Tag
+      </button>
+      <button class="mode-button" id="mode-wish">
+        2. Mein Wunschtag – Was würdest du gern machen?
+      </button>
+    </div>
+    <div id="taskText" class="task-text"></div>
+
+    <div class="layout">
+      <div class="panel panel-left">
+        <div class="stats">
+          <div class="stat-box" id="stat-remaining">
+            <div class="stat-label">Verbleibende Zeit</div>
+            <div class="stat-value" id="remainingTime">24 h 0 min</div>
+          </div>
+          <div class="stat-box" id="stat-used">
+            <div class="stat-label">Verbrauchte Zeit</div>
+            <div class="stat-value" id="usedTime">0 h 0 min</div>
+          </div>
+          <div class="stat-box" id="stat-fill">
+            <div class="stat-label">Ausfüllung</div>
+            <div class="stat-value" id="fillPercent">0 %</div>
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button class="primary" id="btnReset">Zurücksetzen</button>
+          <button id="btnSave">Speichern</button>
+          <button id="btnLoad">Laden</button>
+        </div>
+
+        <div id="activityList"></div>
+      </div>
+
+      <div class="panel panel-right">
+        <div class="chart-wrapper">
+          <canvas id="pizzaChart" width="340" height="340"></canvas>
+          <div class="center-text" id="centerText">
+            0 %<small>deines Tages<br />verteilt</small>
+          </div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MINUTES_PER_DAY = 24 * 60;
+
+    const MODES = {
+      actual: {
+        id: "actual",
+        taskHtml:
+          "<strong>Aufgabe 1 – Mein aktueller Tag</strong>" +
+          "Gib ein, wie dein richtiger Tag aussieht (z.&nbsp;B. gestern oder heute). " +
+          "Trage für jede Aktivität Stunden und Minuten ein. " +
+          "Besprich danach mit deinem Partner oder in der Klasse: " +
+          "„Ich verbringe viel Zeit mit …“, „Ich habe wenig Zeit für …“.",
+        activities: [
+          { id: "sleep", label: "Schlafen", color: "#facc15" },
+          { id: "school", label: "In der Schule", color: "#38bdf8" },
+          { id: "homework", label: "Hausaufgaben machen", color: "#22c55e" },
+          { id: "family", label: "Mit der Familie sprechen", color: "#f97316" },
+          { id: "friends", label: "Mit Freunden treffen", color: "#ec4899" },
+          { id: "sport", label: "Sport treiben", color: "#a855f7" },
+          { id: "media", label: "Soziale Medien", color: "#f43f5e" },
+          { id: "tv", label: "Serien / Videos schauen", color: "#0ea5e9" },
+          {
+            id: "reading",
+            label: "Lesen (Schule oder Freizeit)",
+            color: "#4ade80",
+          },
+          { id: "music", label: "Musik hören / machen", color: "#eab308" },
+          { id: "household", label: "Im Haushalt helfen", color: "#22c55e" },
+          {
+            id: "travel",
+            label: "Unterwegs sein (Bus, Bahn, Straßenbahn)",
+            color: "#2dd4bf",
+          },
+          { id: "relax", label: "Einfach nur chillen", color: "#6366f1" },
+          { id: "job", label: "Nebenjob / Arbeiten", color: "#fb7185" },
+        ],
+      },
+      wish: {
+        id: "wish",
+        taskHtml:
+          "<strong>Aufgabe 2 – Mein Wunschtag (Konjunktiv II)</strong>" +
+          "Plane deinen perfekten Tag. Trage ein, wie du deine 24 Stunden verbringen würdest. " +
+          "Schreibe danach mindestens fünf Sätze mit Konjunktiv II, z.&nbsp;B.: " +
+          "„Ich würde gern länger schlafen.“, „Ich würde lieber ins Kino gehen als Serien zu Hause schauen.“",
+        activities: [
+          { id: "sleep_long", label: "Länger schlafen", color: "#facc15" },
+          {
+            id: "friends_out",
+            label: "Mit Freunden ausgehen",
+            color: "#ec4899",
+          },
+          {
+            id: "trip",
+            label: "Reisen / einen Ausflug machen",
+            color: "#2dd4bf",
+          },
+          {
+            id: "lake",
+            label: "Am See oder im Schwimmbad sein",
+            color: "#38bdf8",
+          },
+          {
+            id: "games",
+            label: "Computerspiele spielen",
+            color: "#a855f7",
+          },
+          { id: "sport_ideal", label: "Viel Sport machen", color: "#22c55e" },
+          {
+            id: "cinema",
+            label: "Filme im Kino sehen",
+            color: "#0ea5e9",
+          },
+          {
+            id: "nothing",
+            label: "Gar nichts tun und chillen",
+            color: "#eab308",
+          },
+          {
+            id: "discover",
+            label: "Neue Orte in der Stadt entdecken",
+            color: "#4ade80",
+          },
+          {
+            id: "creative",
+            label: "Kreativ sein (zeichnen, schreiben)",
+            color: "#f97316",
+          },
+          { id: "music_make", label: "Musik machen", color: "#6366f1" },
+          {
+            id: "me_time",
+            label: "Zeit nur für mich",
+            color: "#fb7185",
+          },
+          {
+            id: "help",
+            label: "Anderen helfen / Ehrenamt",
+            color: "#14b8a6",
+          },
+          {
+            id: "learn_goal",
+            label: "Für ein Ziel lernen (Führerschein, Sprache)",
+            color: "#7c3aed",
+          },
+        ],
+      },
+    };
+
+    let currentModeId = "actual";
+    let currentValues = {}; // Minuten pro Aktivität
+
+    const activityListEl = document.getElementById("activityList");
+    const legendEl = document.getElementById("legend");
+    const remainingEl = document.getElementById("remainingTime");
+    const usedEl = document.getElementById("usedTime");
+    const fillEl = document.getElementById("fillPercent");
+    const statRemainingBox = document.getElementById("stat-remaining");
+    const statFillBox = document.getElementById("stat-fill");
+    const centerTextEl = document.getElementById("centerText");
+    const taskTextEl = document.getElementById("taskText");
+
+    const canvas = document.getElementById("pizzaChart");
+    const ctx = canvas.getContext("2d");
+
+    function getCurrentMode() {
+      return MODES[currentModeId];
+    }
+
+    function buildUIForMode() {
+      const mode = getCurrentMode();
+      taskTextEl.innerHTML = mode.taskHtml;
+
+      activityListEl.innerHTML = "";
+      legendEl.innerHTML = "";
+      currentValues = {};
+
+      mode.activities.forEach((act) => {
+        currentValues[act.id] = 0;
+
+        const row = document.createElement("div");
+        row.className = "activity-row";
+        row.dataset.id = act.id;
+
+        const colorBox = document.createElement("div");
+        colorBox.className = "color-box";
+        colorBox.style.background = act.color;
+
+        const label = document.createElement("div");
+        label.className = "activity-label";
+        label.textContent = act.label;
+
+        const inputHours = document.createElement("input");
+        inputHours.type = "number";
+        inputHours.min = "0";
+        inputHours.max = "24";
+        inputHours.value = "0";
+
+        const inputMinutes = document.createElement("input");
+        inputMinutes.type = "number";
+        inputMinutes.min = "0";
+        inputMinutes.max = "59";
+        inputMinutes.value = "0";
+
+        const hSpan = document.createElement("span");
+        hSpan.textContent = "h";
+
+        const mSpan = document.createElement("span");
+        mSpan.textContent = "m";
+
+        const inputWrap = document.createElement("div");
+        inputWrap.className = "activity-input";
+        inputWrap.appendChild(inputHours);
+        inputWrap.appendChild(hSpan);
+        inputWrap.appendChild(inputMinutes);
+        inputWrap.appendChild(mSpan);
+
+        const minutesCell = document.createElement("div");
+        minutesCell.className = "minutes-cell";
+        minutesCell.textContent = "0 min";
+
+        row.appendChild(colorBox);
+        row.appendChild(label);
+        row.appendChild(inputWrap);
+        row.appendChild(minutesCell);
+
+        activityListEl.appendChild(row);
+
+        inputHours.addEventListener("input", () =>
+          handleInputChange(act.id, inputHours, inputMinutes, minutesCell)
+        );
+        inputMinutes.addEventListener("input", () =>
+          handleInputChange(act.id, inputHours, inputMinutes, minutesCell)
+        );
+
+        // Legend
+        const legendItem = document.createElement("div");
+        legendItem.className = "legend-item";
+        const legendColor = document.createElement("div");
+        legendColor.className = "color-box";
+        legendColor.style.background = act.color;
+        const legendLabel = document.createElement("div");
+        legendLabel.textContent = act.label;
+        legendItem.appendChild(legendColor);
+        legendItem.appendChild(legendLabel);
+        legendEl.appendChild(legendItem);
+      });
+
+      loadFromStorage(); // versucht zu laden
+      updateAll();
+    }
+
+    function handleInputChange(id, inputHours, inputMinutes, minutesCell) {
+      let h = parseInt(inputHours.value, 10);
+      let m = parseInt(inputMinutes.value, 10);
+      if (isNaN(h) || h < 0) h = 0;
+      if (isNaN(m) || m < 0) m = 0;
+      if (m > 59) m = 59;
+      inputHours.value = h;
+      inputMinutes.value = m;
+      const minutes = h * 60 + m;
+      currentValues[id] = minutes;
+      minutesCell.textContent = minutes + " min";
+      updateAll();
+    }
+
+    function updateAll() {
+      const mode = getCurrentMode();
+      let totalMinutes = 0;
+      mode.activities.forEach((act) => {
+        totalMinutes += currentValues[act.id] || 0;
+      });
+
+      const usedHours = Math.floor(totalMinutes / 60);
+      const usedMinutes = totalMinutes % 60;
+      usedEl.textContent = usedHours + " h " + usedMinutes + " min";
+
+      const remaining = MINUTES_PER_DAY - totalMinutes;
+      let remainingHours = Math.floor(Math.abs(remaining) / 60);
+      let remainingMinutes = Math.abs(remaining) % 60;
+      if (remaining >= 0) {
+        remainingEl.textContent =
+          remainingHours + " h " + remainingMinutes + " min";
+      } else {
+        remainingEl.textContent =
+          "-" + remainingHours + " h " + remainingMinutes + " min";
+      }
+
+      let fill = (totalMinutes / MINUTES_PER_DAY) * 100;
+      if (fill < 0) fill = 0;
+      fillEl.textContent = fill.toFixed(0) + " %";
+
+      const over = totalMinutes > MINUTES_PER_DAY;
+      statRemainingBox.classList.toggle("error", over);
+      statFillBox.classList.toggle("error", over);
+
+      centerTextEl.innerHTML =
+        fill.toFixed(0) +
+        " %<small>deines Tages<br />verteilt</small>";
+
+      drawChart(totalMinutes);
+    }
+
+    function drawChart(totalMinutes) {
+      const mode = getCurrentMode();
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = 120;
+      const lineWidth = 42;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Basisring
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+
+      if (totalMinutes <= 0) {
+        return;
+      }
+
+      let startAngle = -Math.PI / 2;
+
+      mode.activities.forEach((act) => {
+        const value = currentValues[act.id] || 0;
+        if (value <= 0) return;
+        const fraction = value / totalMinutes;
+        const endAngle = startAngle + fraction * Math.PI * 2;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.strokeStyle = act.color;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+
+        startAngle = endAngle;
+      });
+    }
+
+    function getStorageKey() {
+      return "ringdiagramm_" + currentModeId;
+    }
+
+    function saveToStorage() {
+      const key = getStorageKey();
+      const data = {
+        mode: currentModeId,
+        values: currentValues,
+      };
+      try {
+        localStorage.setItem(key, JSON.stringify(data));
+        alert("Daten gespeichert.");
+      } catch (e) {
+        alert("Speichern nicht möglich (Local Storage deaktiviert?).");
+      }
+    }
+
+    function loadFromStorage() {
+      const key = getStorageKey();
+      const raw = localStorage.getItem(key);
+      if (!raw) {
+        // alles bleibt 0
+        return;
+      }
+      try {
+        const data = JSON.parse(raw);
+        if (!data || !data.values) return;
+
+        currentValues = data.values;
+
+        // Eingabefelder aktualisieren
+        const mode = getCurrentMode();
+        mode.activities.forEach((act) => {
+          const row = activityListEl.querySelector(
+            '.activity-row[data-id="' + act.id + '"]'
+          );
+          if (!row) return;
+          const inputs = row.querySelectorAll("input[type='number']");
+          const minutesCell = row.querySelector(".minutes-cell");
+          const total = currentValues[act.id] || 0;
+          const hVal = Math.floor(total / 60);
+          const mVal = total % 60;
+          if (inputs[0]) inputs[0].value = hVal;
+          if (inputs[1]) inputs[1].value = mVal;
+          if (minutesCell) minutesCell.textContent = total + " min";
+        });
+      } catch (e) {
+        console.error("Fehler beim Laden:", e);
+      }
+    }
+
+    function resetAll() {
+      const mode = getCurrentMode();
+      mode.activities.forEach((act) => {
+        currentValues[act.id] = 0;
+        const row = activityListEl.querySelector(
+          '.activity-row[data-id="' + act.id + '"]'
+        );
+        if (!row) return;
+        const inputs = row.querySelectorAll("input[type='number']");
+        const minutesCell = row.querySelector(".minutes-cell");
+        if (inputs[0]) inputs[0].value = 0;
+        if (inputs[1]) inputs[1].value = 0;
+        if (minutesCell) minutesCell.textContent = "0 min";
+      });
+      updateAll();
+    }
+
+    // Event-Listener für Modus-Buttons
+    document
+      .getElementById("mode-actual")
+      .addEventListener("click", () => switchMode("actual"));
+    document
+      .getElementById("mode-wish")
+      .addEventListener("click", () => switchMode("wish"));
+
+    function switchMode(modeId) {
+      if (!MODES[modeId]) return;
+      currentModeId = modeId;
+
+      document
+        .getElementById("mode-actual")
+        .classList.toggle("active", modeId === "actual");
+      document
+        .getElementById("mode-wish")
+        .classList.toggle("active", modeId === "wish");
+
+      buildUIForMode();
+    }
+
+    // Buttons für Reset / Save / Load
+    document.getElementById("btnReset").addEventListener("click", resetAll);
+    document.getElementById("btnSave").addEventListener("click", saveToStorage);
+    document.getElementById("btnLoad").addEventListener("click", () => {
+      loadFromStorage();
+      updateAll();
+    });
+
+    // Initial
+    buildUIForMode();
+  </script>
+</body>
+</html>
